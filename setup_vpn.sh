@@ -67,6 +67,11 @@ for f in /tmp/vpngate_*.ovpn; do
   sudo tail -10 /tmp/openvpn.log 2>/dev/null || true
 done
 
-echo "⚠️ VPNGate 全部失败，回退 NODE_LINK 代理..."
 sudo pkill -x openvpn 2>/dev/null || true
-NODE_LINK="${NODE_LINK:-}" bash <(wget -qO- https://main.ssss.nyc.mn/setup_proxy.sh) || true
+
+if [ -n "${NODE_LINK:-}" ]; then
+    echo "⚠️ VPNGate 全部失败，回退 NODE_LINK 代理..."
+    NODE_LINK="$NODE_LINK" bash <(wget -qO- https://main.ssss.nyc.mn/setup_proxy.sh) || true
+else
+    echo "⚠️ VPNGate 全部失败，未配置 NODE_LINK，使用直连..."
+fi
