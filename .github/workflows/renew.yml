@@ -1,13 +1,22 @@
 name: Katabump Auto Renew
+# refer: https://github.com/nhb789/katabump-renew
 
-on:  
+on:
   schedule:
-    - cron: '17 22 * * *'  # 每天运行一次,根据服务到期时间自行修改
-  workflow_dispatch:  # 允许手动触发
+  # 每天两次尝试（GitHub 在高峰期会丢弃部分 schedule，双点互为备份）
+  - cron: '30 22 * * *'   # 北京时间 06:30
+  - cron: '30 10 * * *'   # 北京时间 18:30（补跑）
+  workflow_dispatch:
+
+# 同一时刻只跑一个，避免 time.txt 提交撞车
+concurrency:
+  group: katabump-renew
+  cancel-in-progress: false
 
 jobs:
   Renew-Katabump:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       actions: write  
       contents: write
@@ -69,37 +78,15 @@ jobs:
       if: steps.check.outputs.run == 'true'
       run: |
         sudo apt-get update
-        sudo apt-get install -y xvfb x11-utils xdotool scrot fonts-noto-cjk
+        sudo apt-get install -y xvfb x11-utils xdotool scrot openvpn
         pip install seleniumbase requests
         seleniumbase install chromedriver
 
-    - name: 启用 WARP
+    - name: 🌐 连接 VPNGate (绕过机房 IP 限制)
       if: steps.check.outputs.run == 'true'
-      uses: fscarmen/warp-on-actions@v1.3
-      with:
-        stack: dual
-        mode: client
-
-    - name: 配置 DNS 并验证 WARP
-      if: steps.check.outputs.run == 'true'
-      run: |
-        set -euo pipefail
-        sudo systemctl stop systemd-resolved 2>/dev/null || true
-        sudo systemctl disable systemd-resolved 2>/dev/null || true
-        sudo rm -f /etc/resolv.conf
-        echo -e "nameserver 1.1.1.1\nnameserver 8.8.8.8\nnameserver 1.0.0.1" | sudo tee /etc/resolv.conf
-        sudo chattr +i /etc/resolv.conf 2>/dev/null || true
-        sleep 3
-        echo "[INFO] DNS 测试:"
-        nslookup dashboard.katabump.com 1.1.1.1 || echo "[WARN] 解析失败"
-        echo ""
-        for i in {1..30}; do
-          status=$(curl -s --max-time 5 https://www.cloudflare.com/cdn-cgi/trace | grep -oP 'warp=\K\w+' || echo unknown)
-          [[ "$status" =~ ^(on|plus)$ ]] && echo "WARP 已连接" && break
-          echo "WARP 连接中... ($i/30)"
-          sleep 2
-        done
-        echo -n "出口 IP: " && curl -s https://api.ipify.org && echo
+      env:
+        NODE_LINK: ${{ secrets.NODE_LINK }}
+      run: bash setup_vpn.sh
 
     - name: 🚀 运行续期脚本
       if: steps.check.outputs.run == 'true'
