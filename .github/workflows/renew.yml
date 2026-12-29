@@ -5,7 +5,7 @@ on:
   schedule:
   # 每天两次尝试（GitHub 在高峰期会丢弃部分 schedule，双点互为备份）
   - cron: '30 22 * * *'   # 北京时间 06:30
-  - cron: '30 10 * * *'   # 北京时间 18:30（补跑）
+  # - cron: '30 10 * * *'   # 北京时间 18:30（补跑）
   workflow_dispatch:
 
 # 同一时刻只跑一个，避免 time.txt 提交撞车
